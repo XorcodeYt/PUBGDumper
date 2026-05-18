@@ -4,9 +4,8 @@
 #include <string>
 #include <vector>
 #include <tlhelp32.h>
-#include "../comm_exmp_client/c_driver.h"
+#include "driver_com.h"
 
-// driver-backed memory access wrapper
 class process {
 public:
 	bool attach(const char* proc_name);
@@ -34,13 +33,10 @@ public:
 	std::vector<uint8_t> read_bytes(uint64_t addr, size_t size) const;
 	std::string read_string(uint64_t addr, size_t max_len = 256) const;
 
-	// follows pointer chain: base -> [base+off0] -> [prev+off1] -> ...
 	uint64_t read_chain(uint64_t base, std::initializer_list<uint64_t> offsets) const;
 
-	// module enumeration
 	uint64_t get_module_base(const char* mod_name) const;
 
-	// pattern scan in remote process memory
 	uint64_t pattern_scan(uint64_t start, size_t size, const char* ida_sig) const;
 
 private:

@@ -87,6 +87,8 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="driver_com.h" />
+    <ClInclude Include="ioctl.h" />
     <ClInclude Include="process.h" />
     <ClInclude Include="dumper.h" />
     <ClInclude Include="xenuine.h" />

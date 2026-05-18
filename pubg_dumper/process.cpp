@@ -1,18 +1,13 @@
 #include "process.h"
 #include <cstdio>
+#include <string>
 
 bool process::attach(const char* proc_name) {
-	auto& drv = c_driver::get();
-
-	if (!drv.is_ready()) {
-		printf("[*] initializing driver...\n");
-		if (!drv.init(proc_name, "UnrealWindow", "PUBG: BATTLEGROUNDS ")) {
-			printf("[-] driver init failed\n");
-			return false;
-		}
+	if (!comDriver::InitDriver()) {
+		printf("[-] driver init failed\n");
+		return false;
 	}
 
-	// find the real game window - PID
 	HWND hwnd = FindWindowA("UnrealWindow", "PUBG: BATTLEGROUNDS ");
 	if (!hwnd) {
 		printf("[-] couldn't find game window\n");
@@ -26,13 +21,14 @@ bool process::attach(const char* proc_name) {
 		return false;
 	}
 
-	pid_ = wnd_pid;	
+	pid_ = wnd_pid;
+	comDriver::pid = pid_;
 	printf("[*] game window PID: %u\n", pid_);
 
-	// get base via driver
-	base_ = drv.get_base(pid_);
-	if (!base_)
-		base_ = drv.get_module_base(pid_);
+	std::string procNameStr(proc_name);
+	std::wstring wProcName(procNameStr.begin(), procNameStr.end());
+	base_ = comDriver::GetModuleBase(wProcName);
+
 	if (!base_) {
 		printf("[-] driver couldn't resolve base for pid %u\n", pid_);
 		return false;
@@ -43,6 +39,7 @@ bool process::attach(const char* proc_name) {
 }
 
 void process::detach() {
+	comDriver::CloseDriver();
 	ready_ = false;
 	pid_ = 0;
 	base_ = 0;
@@ -50,12 +47,12 @@ void process::detach() {
 
 bool process::read_raw(uint64_t addr, void* buf, size_t size) const {
 	if (!ready_) return false;
-	return c_driver::get().read_memory(pid_, addr, buf, size);
+	return comDriver::ReadMemory(addr, reinterpret_cast<uintptr_t>(buf), size);
 }
 
 bool process::write_raw(uint64_t addr, const void* buf, size_t size) const {
 	if (!ready_) return false;
-	return c_driver::get().write_memory(pid_, addr, buf, size);
+	return comDriver::WriteMemory(addr, reinterpret_cast<uintptr_t>(const_cast<void*>(buf)), size);
 }
 
 std::vector<uint8_t> process::read_bytes(uint64_t addr, size_t size) const {
@@ -88,29 +85,11 @@ uint64_t process::read_chain(uint64_t base, std::initializer_list<uint64_t> offs
 }
 
 uint64_t process::get_module_base(const char* mod_name) const {
-	// driver only gives main module — for other modules fall back to snapshot
-	HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, pid_);
-	if (snap == INVALID_HANDLE_VALUE)
-		return 0;
-
-	MODULEENTRY32 me{};
-	me.dwSize = sizeof(me);
-	uint64_t result = 0;
-
-	if (Module32First(snap, &me)) {
-		do {
-			if (_stricmp(me.szModule, mod_name) == 0) {
-				result = (uint64_t)me.modBaseAddr;
-				break;
-			}
-		} while (Module32Next(snap, &me));
-	}
-
-	CloseHandle(snap);
-	return result;
+	std::string modNameStr(mod_name);
+	std::wstring wModName(modNameStr.begin(), modNameStr.end());
+	return comDriver::GetModuleBase(wModName);
 }
 
-// ida-style sig scan: "48 8B ?? ?? 48 85 C0"
 uint64_t process::pattern_scan(uint64_t start, size_t size, const char* ida_sig) const {
 	std::vector<uint8_t> sig_bytes;
 	std::vector<bool> sig_mask;

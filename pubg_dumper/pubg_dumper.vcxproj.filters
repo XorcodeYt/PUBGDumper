@@ -55,5 +55,11 @@
     <ClInclude Include="sig_scanner.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="ioctl.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="driver_com.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>
